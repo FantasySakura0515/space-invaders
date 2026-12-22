@@ -1,7 +1,8 @@
 import pygame
 from laser import Laser
 from resources import load_image, make_flash
-from settings import (SCREEN_WIDTH, ENEMY_TYPES, BOSS_HP, BOSS_SCORE, BOSS_ENRAGE_HP,
+from settings import (SCREEN_WIDTH, SCREEN_HEIGHT, ENEMY_TYPES, DIVE_WARNING, DIVE_SPEED,
+                      DIVE_TURN_SPEED, DIVE_RETURN_SPEED, BOSS_HP, BOSS_SCORE, BOSS_ENRAGE_HP,
                       BOSS_SCALE, BOSS_TOP, BOSS_SPEED, BOSS_SPEED_ENRAGED,
                       BOSS_FIRE_INTERVAL, BOSS_FIRE_INTERVAL_ENRAGED, BOSS_LASER_SPEED,
                       BOSS_FAN_DX, BOSS_PATTERNS, BOSS_LASER_COLOR, DAMAGE_BOSS_LASER)
@@ -31,24 +32,64 @@ class HitFlashMixin:
 
 
 class Alien(HitFlashMixin, pygame.sprite.Sprite):
+	"""小兵。home 是它在隊伍中的位置，會跟著隊伍移動；俯衝時本體離開 home，之後再飛回來。"""
+	COLORS = {'red': (255, 90, 90), 'green': (90, 240, 130), 'yellow': (255, 225, 90)}
+
 	def __init__(self, kind, image_name, x, y):
 		super().__init__()
 		config = ENEMY_TYPES[kind]
 		self.kind = kind
+		self.color = self.COLORS[image_name]
 		self.hp = config['hp']
 		self.max_hp = config['hp']
 		self.value = config['score']
 		self.setup_flash(load_image(image_name))
 		self.rect = self.image.get_rect(topleft=(x, y))
 		self.x, self.y = float(x), float(y)
+		self.home_x, self.home_y = self.x, self.y
+		self.state = 'formation'      # formation → warning → diving → returning → formation
+		self.warning_timer = 0
 
 	def move(self, dx, dy):
-		self.x += dx
-		self.y += dy
+		"""移動隊伍位置；還在隊伍裡的本體會跟著走。"""
+		self.home_x += dx
+		self.home_y += dy
+		if self.state in ('formation', 'warning'):
+			self.x, self.y = self.home_x, self.home_y
+			self.sync_rect()
+
+	def sync_rect(self):
 		self.rect.topleft = (round(self.x), round(self.y))
 
-	def update(self, dt):
+	def start_dive(self):
+		self.state = 'warning'
+		self.warning_timer = DIVE_WARNING
+
+	def update(self, dt, target_x):
 		self.update_flash(dt)
+		seconds = dt / 1000
+		if self.state == 'warning':
+			self.warning_timer -= dt
+			if self.warning_timer <= 0:
+				self.state = 'diving'
+			elif self.warning_timer // 75 % 2 == 0:
+				self.image = self.flash_image
+		elif self.state == 'diving':
+			limit = DIVE_TURN_SPEED * seconds
+			self.x += max(-limit, min(limit, target_x - self.rect.width / 2 - self.x))
+			self.y += DIVE_SPEED * seconds
+			if self.y > SCREEN_HEIGHT:
+				self.y = -float(self.rect.height)
+				self.x = self.home_x
+				self.state = 'returning'
+			self.sync_rect()
+		elif self.state == 'returning':
+			self.x = self.home_x
+			self.y += DIVE_RETURN_SPEED * seconds
+			if self.y >= self.home_y:
+				self.y = self.home_y
+				self.state = 'formation'
+			self.sync_rect()
 
 
 class Boss(HitFlashMixin, pygame.sprite.Sprite):
@@ -59,6 +100,7 @@ class Boss(HitFlashMixin, pygame.sprite.Sprite):
 		self.hp = BOSS_HP
 		self.max_hp = BOSS_HP
 		self.value = BOSS_SCORE
+		self.color = BOSS_LASER_COLOR
 		self.setup_flash(load_image('extra', BOSS_SCALE))
 		self.rect = self.image.get_rect(midtop=(SCREEN_WIDTH / 2, BOSS_TOP))
 		self.x = float(self.rect.x)
@@ -101,29 +143,3 @@ class Boss(HitFlashMixin, pygame.sprite.Sprite):
 			self.fire_timer = self.fire_interval
 			return self.shoot()
 		return []
-
-
-class Explosion(pygame.sprite.Sprite):
-	"""擊破時的擴散光圈。"""
-	DURATION = 300
-
-	def __init__(self, center, radius=24, color=(255, 200, 80)):
-		super().__init__()
-		self.center = center
-		self.max_radius = radius
-		self.color = color
-		self.timer = 0
-		self.image = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
-		self.rect = self.image.get_rect(center=center)
-
-	def update(self, dt):
-		self.timer += dt
-		if self.timer >= self.DURATION:
-			self.kill()
-			return
-		progress = self.timer / self.DURATION
-		self.image.fill((0, 0, 0, 0))
-		radius = max(2, int(self.max_radius * progress))
-		alpha = int(255 * (1 - progress))
-		pygame.draw.circle(self.image, (*self.color, alpha),
-		                   (self.max_radius, self.max_radius), radius, 3)

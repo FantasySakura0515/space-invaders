@@ -2,3 +2,4 @@ background music from wyver9: https://opengameart.org/content/arcade-boss-tracks
 game sounds from SubspaceAudio: https://opengameart.org/content/512-sound-effects-8-bit-style
 
 :) 
+dash, pickup, ultimate, overheat, hurt, ready, warning: synthesized for this project
