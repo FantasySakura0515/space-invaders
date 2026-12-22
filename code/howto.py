@@ -5,7 +5,7 @@ import pygame
 from hud import draw_bar, draw_weapon_icon
 from pickup import draw_icon
 from resources import draw_pad_icon, draw_text, glow, load_image, rainbow, tinted
-from settings import (SCREEN_WIDTH, WEAPONS, PICKUPS, PICKUP_HEAL, BUFF_TIME, ENEMY_TYPES,
+from settings import (SCREEN_WIDTH, WEAPONS, PICKUPS, PICKUP_HEAL, PLAYER_MAX_HP, BUFF_TIME, ENEMY_TYPES,
                       ENEMY_LASER_COLOR, ULT_TIME, COMBO_STEP, COMBO_MAX_MULTIPLIER,
                       DIVE_SCORE_BONUS)
 
@@ -48,8 +48,8 @@ def page_controls(surface):
 	rows = [  # 動作、鍵盤、搖桿（全大寫圖示名稱會畫成 PS 圖示）
 		('MOVE', ['A', 'D', 'ARROWS'], ['L STICK', 'D-PAD']),
 		('FIRE', ['SPACE'], ['CROSS', 'R2']),
-		('DASH', ['SHIFT'], ['CIRCLE']),
-		('ULTIMATE', ['E'], ['SQUARE', 'TRIANGLE']),
+		('DASH', ['DOWN', 'SHIFT'], ['CIRCLE', 'D-PAD DOWN']),
+		('ULTIMATE', ['UP', 'E'], ['SQUARE', 'TRIANGLE', 'D-PAD UP']),
 		('WEAPON', ['1', '2', '3'], ['L1', 'R1']),
 		('PAUSE', ['ESC'], ['OPTIONS']),
 	]
@@ -145,7 +145,7 @@ def page_items(surface):
 	seconds = f'{BUFF_TIME / 1000:g} SECONDS'
 	notes = {
 		'SHIELD': 'BLOCKS ONE HIT',
-		'REPAIR': f'RESTORES {PICKUP_HEAL} HP',
+		'REPAIR': 'RESTORES FULL HP' if PICKUP_HEAL >= PLAYER_MAX_HP else f'RESTORES {PICKUP_HEAL} HP',
 		'RAPID': f'FASTER, CHEAPER SHOTS FOR {seconds}',
 		'PIERCE': f'SHOTS GO THROUGH FOR {seconds}',
 		'AMMO': 'FULL AMMO, NO OVERHEAT',

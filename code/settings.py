@@ -70,12 +70,12 @@ COMBO_MAX_MULTIPLIER = 5
 # ---------- 道具 ----------
 DROP_CHANCE = {'normal': 0.08, 'tough': 0.10, 'armored': 0.18}
 PICKUP_SPEED = 130
-PICKUP_HEAL = 20
+PICKUP_HEAL = PLAYER_MAX_HP  # 直接補滿；改成數字就是固定補多少
 BUFF_TIME = 6000             # 連射、穿透的持續時間
 RAPID_FACTOR = 0.5           # 連射時冷卻與耗彈的倍率
 PICKUPS = {                  # weight：抽中的相對機率
 	'SHIELD': {'color': (90, 200, 255), 'weight': 2},
-	'REPAIR': {'color': (90, 230, 120), 'weight': 2},
+	'REPAIR': {'color': (90, 230, 120), 'weight': 5},
 	'RAPID': {'color': (255, 220, 70), 'weight': 3},
 	'PIERCE': {'color': (220, 110, 255), 'weight': 2},
 	'AMMO': {'color': (255, 150, 60), 'weight': 3},

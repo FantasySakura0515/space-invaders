@@ -334,6 +334,8 @@ class Game:
 		if self.game_state in (COUNTDOWN, PLAYING):
 			action = {
 				pygame.CONTROLLER_BUTTON_B: 'DASH',
+				pygame.CONTROLLER_BUTTON_DPAD_DOWN: 'DASH',
+				pygame.CONTROLLER_BUTTON_DPAD_UP: 'ULT',
 				pygame.CONTROLLER_BUTTON_X: 'ULT',
 				pygame.CONTROLLER_BUTTON_Y: 'ULT',
 				pygame.CONTROLLER_BUTTON_LEFTSHOULDER: 'PREV_WEAPON',
@@ -380,9 +382,9 @@ class Game:
 				self.do_action('PAUSE')
 			elif key in (pygame.K_1, pygame.K_2, pygame.K_3):
 				self.do_action(f'WEAPON_{key - pygame.K_0}')
-			elif key in (pygame.K_LSHIFT, pygame.K_RSHIFT):
+			elif key in (pygame.K_DOWN, pygame.K_s, pygame.K_LSHIFT, pygame.K_RSHIFT):
 				self.do_action('DASH')
-			elif key == pygame.K_e:
+			elif key in (pygame.K_UP, pygame.K_w, pygame.K_e):
 				self.do_action('ULT')
 
 		elif self.game_state == PAUSED:
