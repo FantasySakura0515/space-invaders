@@ -6,7 +6,8 @@ import pygame
 
 import howto
 from alien import Alien, Boss
-from controls import Controls, Gamepad, read_controls
+from controls import Controls, Gamepad, configure_sdl, read_controls
+from display import Display
 from effects import Effects, Starfield
 from hud import draw_combo, draw_hud, draw_ship_ammo, PAUSE_BUTTON_RECT, weapon_icon_rect
 from laser import Laser
@@ -29,7 +30,7 @@ PLAYING = 'PLAYING'
 PAUSED = 'PAUSED'
 RESULT = 'RESULT'
 
-MENU_ITEMS = ['START', 'HOW TO PLAY', 'SOUND', 'QUIT']
+MENU_ITEMS = ['START', 'HOW TO PLAY', 'SOUND', 'SCREEN', 'QUIT']
 
 # 說明頁翻頁用的搖桿按鍵
 PAGE_BUTTONS = {
@@ -76,8 +77,9 @@ class Audio:
 
 
 class Game:
-	def __init__(self, screen, rng=None):
+	def __init__(self, screen, rng=None, display=None):
 		self.screen = screen
+		self.display = display         # 測試時可以不給，只畫到 screen
 		self.rng = rng or random.Random()
 		self.audio = Audio()
 		self.gamepad = Gamepad()
@@ -174,6 +176,7 @@ class Game:
 		self.effects.announce('WARNING', 'MOTHERSHIP APPROACHING', (255, 60, 90), 1900)
 		self.effects.shake(0.6)
 		self.audio.play('warning')
+		self.gamepad.rumble(0.7, 0.3, 800)
 
 	def end_run(self, victory):
 		global high_score
@@ -226,8 +229,10 @@ class Game:
 			return (action, label, pygame.Rect(0, 0, width, 40).move(center[0] - width // 2, center[1] - 20))
 
 		if self.game_state == MENU:
-			labels = {'SOUND': f'SOUND: {"ON" if audio_enabled else "OFF"}'}
-			return [button(item, labels.get(item, item), (cx, 280 + i * 50))
+			full = self.display and self.display.fullscreen
+			labels = {'SOUND': f'SOUND: {"ON" if audio_enabled else "OFF"}',
+			          'SCREEN': f'SCREEN: {"FULL" if full else "WINDOW"}'}
+			return [button(item, labels.get(item, item), (cx, 262 + i * 46))
 			        for i, item in enumerate(MENU_ITEMS)]
 		if self.game_state == HOW_TO_PLAY:
 			last = self.howto_page == len(howto.PAGES) - 1
@@ -288,6 +293,9 @@ class Game:
 		elif action == 'SOUND':
 			audio_enabled = not audio_enabled
 			self.audio.apply_volume()
+		elif action == 'SCREEN':
+			if self.display:
+				self.display.toggle_fullscreen()
 		elif action == 'QUIT':
 			self.running = False
 		elif action == 'MENU':
@@ -323,6 +331,10 @@ class Game:
 			self.handle_key(event.key)
 		elif event.type == pygame.CONTROLLERBUTTONDOWN:
 			self.handle_pad_button(event.button)
+		elif event.type == pygame.WINDOWFOCUSLOST:
+			# 切到別的視窗就暫停，免得在背景被打死
+			if self.game_state in (COUNTDOWN, PLAYING):
+				self.do_action('PAUSE')
 		elif event.type == pygame.CONTROLLERDEVICEADDED:
 			self.gamepad.connect()
 		elif event.type == pygame.CONTROLLERDEVICEREMOVED:
@@ -358,6 +370,9 @@ class Game:
 			self.do_action('MENU')
 
 	def handle_key(self, key):
+		if key in (pygame.K_f, pygame.K_F11):
+			self.do_action('SCREEN')
+			return
 		if self.game_state not in (COUNTDOWN, PLAYING):
 			if key in (pygame.K_UP, pygame.K_w):
 				self.move_selection(-1)
@@ -591,6 +606,7 @@ class Game:
 				self.effects.explode(enemy.rect.center, (255, 60, 60), 2.5)
 				self.effects.shake(0.7)
 				self.audio.play('warning')
+				self.gamepad.rumble(1, 0.6, 500)
 
 	def gain_ult(self, amount):
 		player = self.player.sprite
@@ -599,6 +615,7 @@ class Game:
 		if before < ULT_MAX <= player.ult:
 			self.effects.text('ULT READY', (player.rect.centerx, player.rect.top - 30), (255, 120, 230), 10, 1100)
 			self.audio.play('ready')
+			self.gamepad.rumble(0.3, 0.8, 250)
 
 	def destroy_enemy(self, enemy):
 		is_boss = enemy is self.boss.sprite
@@ -639,6 +656,7 @@ class Game:
 		self.effects.ring(pickup.rect.center, 60, pickup.color)
 		self.effects.burst(pickup.rect.center, pickup.color, 18, 200)
 		self.audio.play('pickup')
+		self.gamepad.rumble(0.1, 0.6, 120)
 		pickup.kill()
 
 	def laser_impact(self, laser, target):
@@ -862,23 +880,24 @@ class Game:
 
 
 def main():
+	configure_sdl()
 	pygame.init()
-	screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+	display = Display()
 	pygame.display.set_caption('Space Invaders: Mothership Assault')
 	clock = pygame.time.Clock()
-	game = Game(screen)
+	game = Game(display.canvas, display=display)
 
 	while game.running:
 		dt = min(clock.tick(FPS), MAX_DT)
 		for event in pygame.event.get():
-			game.handle_event(event)
+			game.handle_event(display.to_canvas(event))
 		if game.game_state == HOW_TO_PLAY:
 			game.turn_page(game.gamepad.menu_step(pygame.CONTROLLER_AXIS_LEFTX))
 		elif game.game_state not in (COUNTDOWN, PLAYING):
 			game.move_selection(game.gamepad.menu_step())
 		game.update(dt, read_controls(pygame.key.get_pressed(), game.gamepad))
 		game.draw()
-		pygame.display.flip()
+		display.present()
 
 	pygame.quit()
 	sys.exit()

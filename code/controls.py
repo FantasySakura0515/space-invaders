@@ -3,6 +3,7 @@
 用 SDL 的 GameController 對應表，PS4 / PS5 / Xbox 搖桿都會自動對到相同位置的按鍵。
 SDL 的命名是 Xbox 式：A = ✕、B = ○、X = □、Y = △。
 """
+import os
 from dataclasses import dataclass
 
 import pygame
@@ -12,6 +13,15 @@ STICK_DEADZONE = 0.22
 TRIGGER_THRESHOLD = 0.35
 MENU_STICK_ON = 0.6      # 搖桿推超過這裡算按一次方向
 MENU_STICK_OFF = 0.3     # 回到這裡以內才能再按下一次
+
+
+def configure_sdl():
+	"""搖桿相關的 SDL 選項，必須在 pygame.init() 之前呼叫。"""
+	# 預設視窗沒有焦點時會丟掉搖桿輸入，從終端機啟動時按鍵就會沒反應
+	os.environ.setdefault('SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS', '1')
+	# PS 搖桿用藍牙連線時，預設不能震動
+	os.environ.setdefault('SDL_JOYSTICK_HIDAPI_PS5_RUMBLE', '1')
+	os.environ.setdefault('SDL_JOYSTICK_HIDAPI_PS4_RUMBLE', '1')
 
 
 @dataclass

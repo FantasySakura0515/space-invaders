@@ -52,11 +52,12 @@ def page_controls(surface):
 		('ULTIMATE', ['UP', 'E'], ['SQUARE', 'TRIANGLE', 'D-PAD UP']),
 		('WEAPON', ['1', '2', '3'], ['L1', 'R1']),
 		('PAUSE', ['ESC'], ['OPTIONS']),
+		('FULLSCREEN', ['F'], []),
 	]
 	for i, (action, keys, pad) in enumerate(rows):
-		y = 158 + i * 57
+		y = 152 + i * 50
 		if i:
-			pygame.draw.line(surface, (40, 40, 66), (52, y - 28), (SCREEN_WIDTH - 52, y - 28))
+			pygame.draw.line(surface, (40, 40, 66), (52, y - 25), (SCREEN_WIDTH - 52, y - 25))
 		draw_text(surface, action, 9, CYAN, midleft=(56, y - 1))
 		x = 200
 		for key in keys:
