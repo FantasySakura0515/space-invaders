@@ -4,6 +4,7 @@
 所以視窗大小不會影響判定與難度。
 """
 import pygame
+from pygame._sdl2.video import Window
 from settings import SCREEN_WIDTH, SCREEN_HEIGHT
 
 DESKTOP_MARGIN = 140     # 預留給選單列、標題列與 Dock 的高度
@@ -25,12 +26,26 @@ class Display:
 		else:
 			pygame.display.set_mode(self.window_size, pygame.RESIZABLE)
 		pygame.mouse.set_visible(not self.fullscreen)
+		self.focus_requests = 4
+		self.next_request = pygame.time.get_ticks()
 
 	def toggle_fullscreen(self):
 		if not self.fullscreen:
 			self.window_size = pygame.display.get_surface().get_size()
 		self.fullscreen = not self.fullscreen
 		self.apply_mode()
+
+	def keep_focus(self):
+		"""剛啟動或剛切換全螢幕時，macOS 常把焦點留在別的程式，這裡主動要回來。
+
+		只試幾次；之後使用者自己切走就不再搶。
+		"""
+		now = pygame.time.get_ticks()
+		if self.focus_requests and now >= self.next_request:
+			self.focus_requests -= 1
+			self.next_request = now + 350
+			if not pygame.key.get_focused():
+				Window.from_display_module().focus()
 
 	def viewport(self):
 		"""畫面在視窗中的位置：保持比例並置中。"""
@@ -47,6 +62,7 @@ class Display:
 		return pygame.event.Event(event.type, {**event.dict, 'pos': pos})
 
 	def present(self):
+		self.keep_focus()
 		window = pygame.display.get_surface()
 		view = self.viewport()
 		window.fill('black')

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Space Invaders: Mothership Assault</title>
+<meta name="description" content="在瀏覽器裡玩的太空侵略者，支援鍵盤與 PS／Xbox 搖桿。">
+<link rel="icon" href="icon.png">
+<style>
+@font-face { font-family: Pixeled; src: url(Pixeled.ttf); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05050f; color: #fff;
+  font-family: Pixeled, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  -webkit-user-select: none; user-select: none; }
+#stage { height: 100dvh; display: flex; align-items: center; justify-content: center; }
+#frame { position: relative; --size: min(100vw, 100dvh); width: var(--size); height: var(--size); }
+#canvas { display: block; width: 100% !important; height: 100% !important; image-rendering: pixelated; outline: none; background: #0a0a18; }
+#cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4%; background: radial-gradient(circle at 50% 35%, #2a1050, #0a0a18 60%); text-align: center; }
+#cover h1 { margin: 0; font-size: calc(var(--size) * .045); font-weight: 400; line-height: 1.7; text-shadow: 3px 3px #7828c8; }
+#cover img { width: 14%; image-rendering: pixelated; }
+#bar { width: 50%; height: 12px; border: 1px solid #fff; }
+#fill { height: 100%; width: 0; background: #78ffe6; transition: width .3s; }
+#play { font: inherit; font-size: calc(var(--size) * .022); line-height: 1.8; color: #fff; background: #463278; border: 2px solid #fff;
+  border-radius: 8px; padding: .5em 2em .8em; cursor: pointer; }
+#play:hover, #play:focus-visible { background: #6446aa; }
+#status { font-size: 14px; color: #b4b4d2; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; padding: 0 8%; }
+[hidden] { display: none !important; }
+
+</style>
+</head>
+<body>
+<div id="stage"><div id="frame">
+  <canvas id="canvas" width="600" height="600" tabindex="0" aria-label="Space Invaders 遊戲畫面"></canvas>
+  <div id="cover">
+    <img src="icon.png" alt="">
+    <h1>SPACE INVADERS</h1>
+    <div id="bar"><div id="fill"></div></div>
+    <button id="play" hidden>CLICK TO PLAY</button>
+    <div id="status" role="status">載入中…第一次開啟需要下載約 10 MB</div>
+  </div>
+</div></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

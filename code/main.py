@@ -39,6 +39,7 @@ PAGE_BUTTONS = {
 }
 
 RESULT_INPUT_GUARD = 600      # 結算畫面先擋一下輸入，避免連打射擊鍵誤按重玩
+FOCUS_GRACE = 250             # 失去焦點超過這麼久才算數，切換全螢幕時會瞬間閃斷
 OUTRO_WIN = 2600              # 擊破母艦後的慢動作演出
 OUTRO_LOSE = 1500
 OUTRO_TIME_SCALE = 0.35
@@ -88,6 +89,7 @@ class Game:
 		self.world = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
 		self.running = True
 		self.input_guard = 0
+		self.unfocused_time = 0
 		self.last_move = 0
 		self.howto_page = 0
 		self.set_state(MENU)
@@ -303,6 +305,7 @@ class Game:
 		elif action == 'PAUSE':
 			self.paused_from = self.game_state
 			self.set_state(PAUSED)
+			self.gamepad.stop_rumble()
 		elif action == 'RESUME':
 			self.set_state(self.paused_from)
 		elif action == 'DASH':
@@ -330,11 +333,8 @@ class Game:
 		elif event.type == pygame.KEYDOWN:
 			self.handle_key(event.key)
 		elif event.type == pygame.CONTROLLERBUTTONDOWN:
-			self.handle_pad_button(event.button)
-		elif event.type == pygame.WINDOWFOCUSLOST:
-			# 切到別的視窗就暫停，免得在背景被打死
-			if self.game_state in (COUNTDOWN, PLAYING):
-				self.do_action('PAUSE')
+			if self.gamepad.active:
+				self.handle_pad_button(event.button)
 		elif event.type == pygame.CONTROLLERDEVICEADDED:
 			self.gamepad.connect()
 		elif event.type == pygame.CONTROLLERDEVICEREMOVED:
@@ -415,6 +415,33 @@ class Game:
 				self.do_action('MENU')
 
 	# =============== 更新 ===============
+	def update_focus(self, dt, focused):
+		"""每幀直接看目前有沒有焦點，不依賴可能漏掉的焦點事件。"""
+		self.unfocused_time = 0 if focused else self.unfocused_time + dt
+		active = self.unfocused_time < FOCUS_GRACE
+		if self.gamepad.active and not active:
+			if self.game_state in (COUNTDOWN, PLAYING):
+				self.do_action('PAUSE')
+			self.gamepad.stop_rumble()
+		self.gamepad.active = active
+
+	def frame(self, dt, focused=True):
+		"""推進並畫出一幀；桌面版與網頁版共用。"""
+		self.update_focus(dt, focused)
+		if self.game_state == HOW_TO_PLAY:
+			self.turn_page(self.gamepad.menu_step(pygame.CONTROLLER_AXIS_LEFTX))
+		elif self.game_state not in (COUNTDOWN, PLAYING):
+			self.move_selection(self.gamepad.menu_step())
+		self.update(dt, read_controls(pygame.key.get_pressed(), self.gamepad))
+		self.draw()
+		if not self.gamepad.active:
+			self.draw_focus_hint()
+
+	def draw_focus_hint(self):
+		band = pygame.Rect(0, SCREEN_HEIGHT // 2 - 150, SCREEN_WIDTH, 50)
+		pygame.draw.rect(self.screen, (70, 50, 110), band)
+		draw_text(self.screen, 'CLICK HERE TO CONTINUE', 12, 'white', center=(band.centerx, band.centery - 3))
+
 	def update(self, dt, controls):
 		self.last_move = controls.move
 		self.input_guard = max(0, self.input_guard - dt)
@@ -891,12 +918,7 @@ def main():
 		dt = min(clock.tick(FPS), MAX_DT)
 		for event in pygame.event.get():
 			game.handle_event(display.to_canvas(event))
-		if game.game_state == HOW_TO_PLAY:
-			game.turn_page(game.gamepad.menu_step(pygame.CONTROLLER_AXIS_LEFTX))
-		elif game.game_state not in (COUNTDOWN, PLAYING):
-			game.move_selection(game.gamepad.menu_step())
-		game.update(dt, read_controls(pygame.key.get_pressed(), game.gamepad))
-		game.draw()
+		game.frame(dt, pygame.key.get_focused())
 		display.present()
 
 	pygame.quit()

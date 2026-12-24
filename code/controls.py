@@ -7,7 +7,11 @@ import os
 from dataclasses import dataclass
 
 import pygame
-from pygame._sdl2 import controller as sdl_controller
+
+try:
+	from pygame._sdl2 import controller as sdl_controller
+except ImportError:      # 網頁版沒有這個模組，搖桿改由瀏覽器提供（見 web/app.py）
+	sdl_controller = None
 
 STICK_DEADZONE = 0.22
 TRIGGER_THRESHOLD = 0.35
@@ -17,7 +21,7 @@ MENU_STICK_OFF = 0.3     # 回到這裡以內才能再按下一次
 
 def configure_sdl():
 	"""搖桿相關的 SDL 選項，必須在 pygame.init() 之前呼叫。"""
-	# 預設視窗沒有焦點時會丟掉搖桿輸入，從終端機啟動時按鍵就會沒反應
+	# 自己判斷焦點（Game.update_focus），不讓 SDL 悄悄丟掉放開按鍵的訊號，否則回來時會卡鍵
 	os.environ.setdefault('SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS', '1')
 	# PS 搖桿用藍牙連線時，預設不能震動
 	os.environ.setdefault('SDL_JOYSTICK_HIDAPI_PS5_RUMBLE', '1')
@@ -43,7 +47,10 @@ def apply_deadzone(value):
 class Gamepad:
 	def __init__(self):
 		self.pad = None
+		self.active = True       # 視窗沒有焦點時為 False：不收輸入也不震動
 		self.menu_ready = True
+		if sdl_controller is None:
+			return
 		try:
 			sdl_controller.init()
 			self.connect()
@@ -55,7 +62,7 @@ class Gamepad:
 		return self.pad is not None
 
 	def connect(self):
-		if self.pad:
+		if (self.pad and self.pad.attached()) or sdl_controller is None:
 			return False
 		for index in range(sdl_controller.get_count()):
 			if sdl_controller.is_controller(index):
@@ -74,10 +81,10 @@ class Gamepad:
 		return False
 
 	def axis(self, axis):
-		return self.pad.get_axis(axis) / 32767 if self.pad else 0.0
+		return self.pad.get_axis(axis) / 32767 if self.pad and self.active else 0.0
 
 	def button(self, button):
-		return bool(self.pad and self.pad.get_button(button))
+		return bool(self.pad and self.active and self.pad.get_button(button))
 
 	def move(self):
 		if self.button(pygame.CONTROLLER_BUTTON_DPAD_LEFT):
@@ -101,8 +108,12 @@ class Gamepad:
 		return 0
 
 	def rumble(self, low, high, duration):
-		if self.pad:
+		if self.pad and self.active:
 			self.pad.rumble(low, high, duration)
+
+	def stop_rumble(self):
+		if self.pad:
+			self.pad.stop_rumble()
 
 
 def read_controls(keys, gamepad):
